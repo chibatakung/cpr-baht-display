@@ -4,4 +4,4 @@ CPR Baht Display (eb / ฿)
 อัตราแลกเปลี่ยนเริ่มต้น: 1 eb = 10 ฿ (ปรับตั้งค่าได้ผ่าน Game Settings)
 
 
-install : https://raw.githubusercontent.com/chibatakung/cpr-asset-mooks-and-blackice/main/module.json
+install : https://raw.githubusercontent.com/chibatakung/cpr-baht-display/main/module.json
