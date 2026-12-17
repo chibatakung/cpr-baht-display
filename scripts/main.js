@@ -267,7 +267,6 @@ function injectItemSheetBaht(root, item = null) {
   const docPrice = extractItemPriceFromDocument(item);
   const compactNumberOnly = isCompendiumWindow(root);
 
-  // 1. ค้นหาช่อง <input> ราคาในแท็บ Settings แล้ววางเฉพาะ badge ค่าเงินบาทข้างช่อง input (ไม่มี €$)
   const priceInputs = findPriceInputs(root);
   const handledInputRows = new Set();
 
@@ -295,7 +294,6 @@ function injectItemSheetBaht(root, item = null) {
     }
   });
 
-  // 2. แท็บ Description และแถว Price แบบอ่านอย่างเดียวที่ไม่มีช่อง input
   const entries = [
     ...leafTextNodes(root, PRICE_INLINE, 1500),
     ...leafTextNodes(root, ENGLISH_PRICE_TERMS, 1500)
@@ -390,28 +388,72 @@ function injectActorSheetBaht(root, actor = null) {
 }
 
 /**
- * 2. หน้าต่าง Eurobucks Ledger
+ * 2. หน้าต่าง Eurobucks Ledger:
+ *    - ลดขนาดคำว่า "Eurobucks" ให้เล็กลงเพื่อไม่ให้หลุดกรอบ
+ *    - ย้ายป้ายค่าเงินบาทมาอยู่บรรทัดเดียวกันกับยอดเงิน eb เพียงป้ายเดียว
  */
 function injectLedgerBaht(root, actor = null) {
-  if (!(root instanceof HTMLElement) || root.querySelector(".cpr-baht-ledger-inline")) return;
-  const ebWealth = Number(actor?.system?.wealth?.value ?? 0);
+  if (!(root instanceof HTMLElement)) return;
 
-  const elements = root.querySelectorAll("div, span, h1, h2, h3, p");
-  for (const el of elements) {
+  // ล้าง badge และตัวห่อเก่าของ Ledger ให้เกลี้ยงก่อนเสมอ
+  root.querySelectorAll('[data-cpr-baht-injected="ledger-baht-badge"], .cpr-baht-ledger-inline, .cpr-baht-ledger-right-badge').forEach((el) => el.remove());
+
+  root.querySelectorAll(".cpr-baht-ledger-eb-row").forEach((wrap) => {
+    while (wrap.firstChild) {
+      const child = wrap.firstChild;
+      if (child.matches?.(".cpr-baht-ledger-inline, .cpr-baht-ledger-right-badge, [data-cpr-baht-injected]")) {
+        child.remove();
+      } else {
+        wrap.parentNode?.insertBefore(child, wrap);
+      }
+    }
+    wrap.remove();
+  });
+
+  // ลดขนาดหัวข้อ "Eurobucks" เพื่อไม่ให้หลุดกรอบ
+  const headingCandidates = [...root.querySelectorAll("div, span, h1, h2, h3, h4, label, p")];
+  for (const h of headingCandidates) {
+    if (h.closest("[data-cpr-baht-injected]")) continue;
+    if (h.children.length === 0 && /^Eurobucks$/i.test((h.textContent || "").trim())) {
+      h.classList.add("cpr-baht-ledger-title-compact");
+    }
+  }
+
+  // หาข้อความยอด eb หลักในหน้าต่าง Ledger แล้ววาง badge ไว้บรรทัดเดียวกันข้างยอด eb เพียงอันเดียว
+  for (const el of headingCandidates) {
+    if (el.closest("[data-cpr-baht-injected]")) continue;
     const text = (el.textContent || "").trim();
     if (/^[\d,]+\s*eb$/i.test(text) && el.children.length === 0) {
-      const valFromText = ebWealth || Number(text.replace(/[^\d]/g, "")) || 0;
+      const valFromText = (actor?.system?.wealth?.value !== undefined && actor?.system?.wealth?.value !== null)
+        ? Number(actor.system.wealth.value) || 0
+        : (Number(text.replace(/[^\d]/g, "")) || 0);
+
       const container = el.parentElement;
       if (container) {
         container.classList.add("cpr-baht-ledger-box-fix");
       }
-      const lineWrap = document.createElement("span");
-      lineWrap.classList.add("cpr-baht-ledger-eb-row");
-      el.parentNode.insertBefore(lineWrap, el);
-      lineWrap.appendChild(el);
+
+      // ลบป้ายซ้ำที่อาจอยู่ต่อท้ายในระดับพี่น้องออกก่อน
+      let next = el.nextElementSibling;
+      while (next) {
+        const after = next.nextElementSibling;
+        if (next.matches?.(".cpr-baht-tag, .cpr-baht-ledger-inline, [data-cpr-baht-injected]")) {
+          next.remove();
+        }
+        next = after;
+      }
+
+      // ห่อยอด eb กับป้ายค่าเงินบาทให้อยู่บรรทัดเดียวกัน (row)
+      const rowWrap = document.createElement("div");
+      rowWrap.classList.add("cpr-baht-ledger-eb-row");
+      rowWrap.setAttribute("data-cpr-baht-injected", "ledger-eb-row");
+      el.parentNode.insertBefore(rowWrap, el);
+      rowWrap.appendChild(el);
+      el.classList.add("cpr-baht-ledger-eb-value");
 
       const badge = createBadge(valFromText, { extraClass: "cpr-baht-ledger-inline" });
-      lineWrap.appendChild(badge);
+      badge.setAttribute("data-cpr-baht-injected", "ledger-baht-badge");
+      rowWrap.appendChild(badge);
       return;
     }
   }
@@ -453,6 +495,12 @@ function findItemFromAppOrWindow(winEl, app) {
   return null;
 }
 
+function isLedgerWindow(winEl, app = null) {
+  if (!(winEl instanceof HTMLElement)) return false;
+  const title = app?.title || app?.options?.title || winEl.querySelector(".window-header")?.textContent || "";
+  return /Eurobucks Ledger|Ledger/i.test(title) || winEl.classList?.contains("cpr-ledger");
+}
+
 const appMap = new WeakMap();
 const pendingWindows = new Set();
 let rafScheduled = false;
@@ -471,6 +519,10 @@ function scheduleWindowScan(el) {
     for (const wEl of list) {
       if (!wEl.isConnected) continue;
       const app = appMap.get(wEl) ?? null;
+      if (isLedgerWindow(wEl, app)) {
+        injectLedgerBaht(wEl, app?.actor ?? app?.object);
+        continue;
+      }
       const item = findItemFromAppOrWindow(wEl, app);
       injectItemSheetBaht(wEl, item);
       if (app?.actor && !app?.item) {
@@ -487,20 +539,24 @@ function scanAll() {
       if (!root) continue;
       const winEl = root.closest(WINDOW_SELECTOR) ?? root;
       appMap.set(winEl, app);
+      if (isLedgerWindow(winEl, app)) {
+        injectLedgerBaht(winEl, app?.actor ?? app?.object);
+        continue;
+      }
       if (app.actor && !app.item) {
         injectActorSheetBaht(winEl, app.actor);
       }
       if (app.item || app.object?.documentName === "Item" || app.constructor?.name === "CPRItemSheet") {
         injectItemSheetBaht(winEl, app.item ?? app.object);
       }
-      const title = app.title || app.options?.title || "";
-      if (/Eurobucks Ledger|Ledger/i.test(title) || winEl.classList?.contains("cpr-ledger")) {
-        injectLedgerBaht(winEl, app.actor ?? app.object);
-      }
     }
   }
 
   for (const winEl of document.querySelectorAll(WINDOW_SELECTOR)) {
+    if (isLedgerWindow(winEl, appMap.get(winEl) ?? null)) {
+      injectLedgerBaht(winEl, appMap.get(winEl)?.actor ?? appMap.get(winEl)?.object);
+      continue;
+    }
     if (/Price:/i.test(winEl.textContent || "")) {
       injectItemSheetBaht(winEl, findItemFromAppOrWindow(winEl, appMap.get(winEl) ?? null));
     }
@@ -653,6 +709,10 @@ const actorHandler = (app, html) => {
   if (!root) return;
   const winEl = root.closest(WINDOW_SELECTOR) ?? root;
   appMap.set(winEl, app);
+  if (isLedgerWindow(winEl, app)) {
+    injectLedgerBaht(winEl, app?.actor ?? app?.object);
+    return;
+  }
   injectActorSheetBaht(winEl, app.actor);
   scheduleWindowScan(winEl);
 };
@@ -676,9 +736,8 @@ const ledgerHookHandler = (app, html) => {
   if (!root) return;
   const winEl = root.closest(WINDOW_SELECTOR) ?? root;
   appMap.set(winEl, app);
-  const title = app.title || app.options?.title || "";
-  if (/Eurobucks Ledger|Ledger/i.test(title) || winEl.classList?.contains("cpr-ledger")) {
-    injectLedgerBaht(winEl, app.actor ?? app.object);
+  if (isLedgerWindow(winEl, app)) {
+    injectLedgerBaht(winEl, app?.actor ?? app?.object);
   }
 };
 Hooks.on("renderApplication", ledgerHookHandler);
