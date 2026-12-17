@@ -1,7 +1,6 @@
 {
   "id": "cpr-baht-display",
   "title": "CPR Baht Display (eb / ฿)",
-  "description": "Displays Thai Baht (฿) alongside Eurodollars (eb) for Cyberpunk RED v0.92.4 on Foundry VTT v12 across Item Sheets (Compendium, World, and Character Sheet embedded items), Character Sheet, and Eurobucks Ledger.",
   "version": "12.1.0",
   "compatibility": {
     "minimum": "12",
@@ -23,5 +22,9 @@
   ],
   "styles": [
     "styles/baht-badge.css"
-  ]
+  ],
+  "description": "Displays Thai Baht (฿) alongside Eurodollars (eb) for Cyberpunk RED on Foundry VTT across Item Sheets (Compendium, World, and Character Sheet embedded items), Character Sheet, and Eurobucks Ledger.",
+  "manifest": "https://raw.githubusercontent.com/chibatakung/cpr-baht-display/main/module.json",
+  "download": "https://github.com/chibatakung/cpr-baht-display/archive/refs/heads/main.zip",
+  "url": "https://github.com/chibatakung/cpr-asset-mooks-and-blackice"
 }
