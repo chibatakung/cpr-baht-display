@@ -50,24 +50,43 @@
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 2px !important;
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
+  gap: 4px !important;
+  padding: 6px 8px !important;
   overflow: hidden !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .cpr-baht-ledger-box-fix > * {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
-  line-height: 1.2 !important;
+  max-width: 100% !important;
+}
+
+.cpr-baht-ledger-title-compact {
+  font-size: 1.05em !important;
+  line-height: 1.15 !important;
+  font-weight: 700 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 .cpr-baht-ledger-eb-row {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  max-width: 100% !important;
+}
+
+.cpr-baht-ledger-eb-value {
+  font-size: 1.25em !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
 }
 
 .cpr-baht-ledger-inline {
