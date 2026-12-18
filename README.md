@@ -5,3 +5,6 @@ CPR Baht Display (eb / ฿)
 
 
 install : https://raw.githubusercontent.com/chibatakung/cpr-baht-display/main/module.json
+
+
+credit: SpaceCatP
