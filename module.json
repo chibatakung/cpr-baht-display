@@ -26,7 +26,7 @@
     "styles/baht-badge.css"
   ],
   "description": "Displays read-only Thai Baht (฿) alongside Eurodollars (eb) for Cyberpunk RED on Foundry VTT v13 (cyberpunk-red-core v0.93.2) across Item Sheets, Character Sheet, and Eurobucks Ledger.",
-  "manifest": "https://github.com/chibatakung/cpr-baht-display/releases/download/12/module.json",
-  "download": "https://github.com/chibatakung/cpr-baht-display/releases/download/12/cpr-baht-display.zip",
+  "manifest": "https://raw.githubusercontent.com/chibatakung/cpr-baht-display/main//module.json",
+  "download": "https://github.com/chibatakung/cpr-baht-display/archive/refs/heads/main.zip",
   "url": "https://github.com/chibatakung/cpr-baht-display"
 }
