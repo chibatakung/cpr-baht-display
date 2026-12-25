@@ -1,7 +1,7 @@
 {
   "id": "cpr-baht-display",
   "title": "CPR Baht Display (eb / ฿)",
-  "version": "13.1.0",
+  "version": "13.2.0",
   "compatibility": {
     "minimum": "13",
     "verified": "13",
