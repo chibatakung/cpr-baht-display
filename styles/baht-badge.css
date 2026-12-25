@@ -127,3 +127,107 @@
   font-size: 0.85em;
   vertical-align: middle;
 }
+
+.item-header-price-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.item-header-price-value .cpr-baht-item-header-price-value-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.8em;
+  line-height: 1.15;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.item-header-price-value [data-cpr-baht-injected="item-header-price-value"] {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.8em;
+  line-height: 1.15;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 6px;
+  background: rgba(12, 43, 71, 0.78);
+  color: #f7fcff;
+  border: 1px solid rgba(125, 211, 252, 0.5);
+  pointer-events: none;
+  user-select: none;
+}
+
+
+.item-header-body .item-header-price {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  white-space: nowrap;
+  text-align: right;
+  text-transform: uppercase;
+  color: var(--cpr-text-hint);
+}
+
+.item-header-body .item-header-price-value,
+.item-header-body .item-header-price {
+  overflow: visible !important;
+}
+
+.item-header-price {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  overflow: visible !important;
+}
+
+.item-header-price-value {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  overflow: visible !important;
+}
+
+/* v13.28.0: Match module theme / Settings Price row styling (no hardcoded cyan box) */
+.item-header-price-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+
+.item-header-price-value .cpr-baht-price-value-badge-v27,
+.item-header-price-value [data-cpr-baht-price-value="13.27"],
+[data-cpr-baht-injected="header-price-value-v24"],
+[data-cpr-baht-injected="embedded-header-v25"],
+[data-cpr-baht-injected="exact-header-price-v26"] {
+  display: inline-flex;
+  align-items: center;
+  visibility: visible;
+  opacity: 1;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: var(--cpr-baht-font-size, inherit);
+  line-height: inherit;
+  font-weight: var(--cpr-baht-font-weight, 500);
+  letter-spacing: inherit;
+  white-space: nowrap;
+  color: var(--cpr-baht-color, var(--cpr-text-hint, currentColor));
+  pointer-events: none;
+  user-select: none;
+}

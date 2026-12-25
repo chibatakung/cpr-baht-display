@@ -257,7 +257,51 @@ function updateInputInlineBaht(input, ebAmount, { isCompendium = false } = {}) {
   if (badge.textContent !== nextText) badge.textContent = nextText;
 }
 
+
+function injectItemHeaderPriceValueBaht(root, item = null) {
+  try {
+    if (!(root instanceof HTMLElement)) return;
+    const enabled = typeof isItemSheetBahtEnabled === "function" ? isItemSheetBahtEnabled() : true;
+    const rate = Number(game?.settings?.get?.("cpr-baht-display", "bahtPerEb")) || 10;
+    const docPrice = typeof extractItemPriceFromDocument === "function" ? extractItemPriceFromDocument(item) : null;
+
+    const targets = [...root.querySelectorAll(".item-header-price-value")].filter(
+      (el) => !el.closest?.(".window-header,header.window-header,.sheet.actor,.cpr.actor,.ledger,.eurobucks-ledger,.settings,input,select,textarea,button")
+    );
+
+    for (const el of targets) {
+      const existing = el.querySelector?.('[data-cpr-baht-injected="item-header-price-value"]');
+      if (!enabled) {
+        existing?.remove();
+        continue;
+      }
+
+      const rawText = (el.textContent || "").replace(/\s+/g, " ").trim();
+      const match = rawText.match(/(-?\d[\d,]*(?:\.\d+)?)\s*EB/i);
+      const eb = match ? Number(match[1].replace(/,/g, "")) : docPrice;
+      if (!Number.isFinite(eb)) continue;
+
+      const baht = Math.round(eb * rate);
+      const label = `฿${baht.toLocaleString("en-US")}`;
+
+      if (existing) {
+        if (existing.textContent !== label) existing.textContent = label;
+        continue;
+      }
+
+      const badge = document.createElement("span");
+      badge.className = "cpr-baht-tag cpr-baht-item-header-price-value-badge";
+      badge.setAttribute("data-cpr-baht-injected", "item-header-price-value");
+      badge.textContent = label;
+      el.append(" ", badge);
+    }
+  } catch (err) {
+    console.warn("cpr-baht-display | price-value sync skipped:", err);
+  }
+}
+
 function injectItemSheetBaht(root, item = null) {
+  injectItemHeaderPriceValueBaht(root, item);
   if (!(root instanceof HTMLElement)) return;
   if (!isItemSheetBahtEnabled()) {
     removeExistingItemSheetBadges(root);
@@ -742,3 +786,448 @@ const ledgerHookHandler = (app, html) => {
 };
 Hooks.on("renderApplication", ledgerHookHandler);
 Hooks.on("renderFormApplication", ledgerHookHandler);
+
+Hooks.on("renderApplicationV2", (app, element) => {
+  try {
+    const root = typeof resolveRootElement === "function"
+      ? resolveRootElement(element)
+      : (element instanceof HTMLElement ? element : element?.[0]);
+    const item = typeof findItemFromAppOrWindow === "function"
+      ? findItemFromAppOrWindow(app, root)
+      : (app?.document ?? app?.item ?? null);
+    if (root instanceof HTMLElement) {
+      injectItemHeaderPriceValueBaht(root, item);
+      if (typeof injectItemSheetBaht === "function") injectItemSheetBaht(root, item);
+    }
+  } catch (err) {
+    console.warn("cpr-baht-display | renderApplicationV2 skipped:", err);
+  }
+});
+
+
+function syncAllItemHeaderPriceValueBaht(root = document.body, item = null) {
+  try {
+    if (!(root instanceof HTMLElement)) return;
+    if (typeof injectItemHeaderPriceValueBaht === "function") {
+      injectItemHeaderPriceValueBaht(root, item);
+    }
+  } catch (err) {
+    console.warn("cpr-baht-display | syncAllItemHeaderPriceValueBaht skipped:", err);
+  }
+}
+
+Hooks.once("ready", () => {
+  try {
+    syncAllItemHeaderPriceValueBaht(document.body);
+    let timer = null;
+    const obs = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          if (node.matches?.(".item-header-price-value") || node.querySelector?.(".item-header-price-value")) {
+            clearTimeout(timer);
+            timer = setTimeout(() => syncAllItemHeaderPriceValueBaht(document.body), 40);
+            return;
+          }
+        }
+      }
+    });
+    if (document.body) {
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+  } catch (err) {
+    console.warn("cpr-baht-display | price-value observer skipped:", err);
+  }
+});
+
+
+function collectPriceValueTargets(root) {
+  const results = [];
+  const visited = new Set();
+  const skipAncestors = ".window-header, header.window-header, input, select, textarea, button";
+
+  function walk(node) {
+    if (!node || visited.has(node)) return;
+    visited.add(node);
+
+    if (node instanceof Element) {
+      if (node.matches?.(".item-header-price-value") && !node.closest?.(skipAncestors)) {
+        results.push(node);
+      }
+      if (node.shadowRoot) {
+        walk(node.shadowRoot);
+      }
+    }
+
+    const children = node.children || node.childNodes || [];
+    for (const child of children) {
+      if (child instanceof Element || child instanceof ShadowRoot) {
+        walk(child);
+      }
+    }
+  }
+
+  walk(root);
+  return results;
+}
+
+function forceHeaderPriceValueBahtEverywhere(root = document.body, item = null) {
+  try {
+    if (!root) return;
+    const enabled = typeof isItemSheetBahtEnabled === "function" ? isItemSheetBahtEnabled() : true;
+    const rate = Number(game?.settings?.get?.("cpr-baht-display", "bahtPerEb")) || 10;
+    const docPrice = typeof extractItemPriceFromDocument === "function" ? extractItemPriceFromDocument(item) : null;
+
+    const targets = collectPriceValueTargets(root);
+    for (const el of targets) {
+      const parent = el.parentElement;
+      const sibling = el.nextElementSibling?.matches?.('[data-cpr-baht-injected="header-price-value-v24"]')
+        ? el.nextElementSibling
+        : null;
+      const inside = el.querySelector?.('[data-cpr-baht-injected="header-price-value-v24"]');
+
+      if (!enabled) {
+        sibling?.remove();
+        inside?.remove();
+        continue;
+      }
+
+      const rawText = (el.textContent || "").replace(/\s+/g, " ").trim();
+      const match = rawText.match(/(-?\d[\d,]*(?:\.\d+)?)\s*EB/i);
+      const eb = match ? Number(match[1].replace(/,/g, "")) : docPrice;
+      if (!Number.isFinite(eb)) continue;
+
+      const baht = Math.round(eb * rate);
+      const label = `≈ ${baht.toLocaleString("en-US")} ฿`;
+
+      // Prefer placing right after .item-header-price-value inside .item-header-body .item-header-price
+      if (parent?.matches?.(".item-header-price")) {
+        inside?.remove();
+        if (sibling) {
+          if (sibling.textContent !== label) sibling.textContent = label;
+          continue;
+        }
+        const badge = document.createElement("span");
+        badge.className = "cpr-baht-tag cpr-baht-header-price-v24";
+        badge.setAttribute("data-cpr-baht-injected", "header-price-value-v24");
+        badge.textContent = label;
+        el.insertAdjacentElement("afterend", badge);
+      } else {
+        sibling?.remove();
+        if (inside) {
+          if (inside.textContent !== label) inside.textContent = label;
+          continue;
+        }
+        const badge = document.createElement("span");
+        badge.className = "cpr-baht-tag cpr-baht-header-price-v24";
+        badge.setAttribute("data-cpr-baht-injected", "header-price-value-v24");
+        badge.textContent = label;
+        el.append(" ", badge);
+      }
+    }
+  } catch (err) {
+    console.warn("cpr-baht-display | v24 header price-value sync skipped:", err);
+  }
+}
+
+Hooks.once("ready", () => {
+  try {
+    forceHeaderPriceValueBahtEverywhere(document.body);
+    const interval = setInterval(() => {
+      try {
+        forceHeaderPriceValueBahtEverywhere(document.body);
+      } catch {}
+    }, 500);
+    setTimeout(() => clearInterval(interval), 15000);
+  } catch {}
+});
+
+
+function injectEmbeddedItemHeaderBaht(root = document.body) {
+  try {
+    if (!root) return;
+    const enabled = typeof isItemSheetBahtEnabled === "function" ? isItemSheetBahtEnabled() : true;
+    const rate = Number(game?.settings?.get?.("cpr-baht-display", "bahtPerEb")) || 10;
+
+    const candidates = typeof collectPriceValueTargets === "function"
+      ? collectPriceValueTargets(root)
+      : [...root.querySelectorAll(".item-header-price-value")];
+
+    // Also include .item-header-body .item-header-price when .item-header-price-value is nested or text-only
+    const headerPrices = [...root.querySelectorAll(".item-header-body .item-header-price")];
+    for (const hp of headerPrices) {
+      const pv = hp.querySelector?.(".item-header-price-value") || hp;
+      if (!candidates.includes(pv)) candidates.push(pv);
+    }
+
+    for (const el of candidates) {
+      if (!(el instanceof Element)) continue;
+      if (el.closest?.(".window-header, header.window-header, input, select, textarea, button")) continue;
+
+      const existing = el.parentElement?.querySelector?.('[data-cpr-baht-injected="embedded-header-v25"]')
+        || el.querySelector?.('[data-cpr-baht-injected="embedded-header-v25"]');
+
+      if (!enabled) {
+        existing?.remove();
+        continue;
+      }
+
+      const raw = (el.textContent || "").replace(/\s+/g, " ").trim();
+      const match = raw.match(/(-?\d[\d,]*(?:\.\d+)?)\s*EB/i);
+      if (!match) continue;
+
+      const eb = Number(match[1].replace(/,/g, ""));
+      if (!Number.isFinite(eb)) continue;
+
+      const label = `≈ ${Math.round(eb * rate).toLocaleString("en-US")} ฿`;
+      if (existing) {
+        if (existing.textContent !== label) existing.textContent = label;
+        continue;
+      }
+
+      const badge = document.createElement("span");
+      badge.className = "cpr-baht-tag cpr-baht-embedded-header-v25";
+      badge.setAttribute("data-cpr-baht-injected", "embedded-header-v25");
+      badge.textContent = label;
+
+      const host = el.matches?.(".item-header-price-value") ? el : (el.querySelector?.(".item-header-price-value") || el);
+      host.append(" ", badge);
+    }
+  } catch (err) {
+    console.warn("cpr-baht-display | v25 embedded header skipped:", err);
+  }
+}
+
+Hooks.on("renderItemSheet", (app, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  setTimeout(() => injectEmbeddedItemHeaderBaht(root || document.body), 20);
+});
+
+Hooks.on("renderCPRItemSheet", (app, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  setTimeout(() => injectEmbeddedItemHeaderBaht(root || document.body), 20);
+});
+
+Hooks.on("renderApplicationV2", (app, element) => {
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  setTimeout(() => injectEmbeddedItemHeaderBaht(root || document.body), 20);
+});
+
+Hooks.once("ready", () => {
+  injectEmbeddedItemHeaderBaht(document.body);
+  const timer = setInterval(() => {
+    try { injectEmbeddedItemHeaderBaht(document.body); } catch {}
+  }, 400);
+  setTimeout(() => clearInterval(timer), 20000);
+});
+
+
+function injectExactItemHeaderPriceBaht(root = document.body) {
+  try {
+    if (!root) return;
+    const enabled = typeof isItemSheetBahtEnabled === "function" ? isItemSheetBahtEnabled() : true;
+    const rate = Number(game?.settings?.get?.("cpr-baht-display", "bahtPerEb")) || 10;
+
+    const containers = [...root.querySelectorAll(".item-header-price")].filter(
+      (el) => !el.closest?.(".window-header, header.window-header, input, select, textarea, button")
+    );
+
+    for (const container of containers) {
+      const valEl = container.querySelector(".item-header-price-value");
+      const catEl = container.querySelector(".item-header-price-category");
+      const existing = container.querySelector('[data-cpr-baht-injected="exact-header-price-v26"]');
+
+      if (!enabled) {
+        existing?.remove();
+        continue;
+      }
+
+      const rawVal = (valEl?.textContent || container.textContent || "").replace(/\s+/g, " ").trim();
+      const match = rawVal.match(/(-?\d[\d,]*(?:\.\d+)?)\s*eb/i) || rawVal.match(/(-?\d[\d,]*(?:\.\d+)?)/);
+      if (!match) continue;
+
+      const eb = Number(match[1].replace(/,/g, ""));
+      if (!Number.isFinite(eb)) continue;
+
+      const label = `≈ ${Math.round(eb * rate).toLocaleString("en-US")} ฿`;
+
+      if (existing) {
+        if (existing.textContent !== label) existing.textContent = label;
+        continue;
+      }
+
+      const badge = document.createElement("span");
+      badge.className = "cpr-baht-tag cpr-baht-exact-header-v26";
+      badge.setAttribute("data-cpr-baht-injected", "exact-header-price-v26");
+      badge.textContent = label;
+
+      if (catEl) {
+        catEl.insertAdjacentElement("afterend", badge);
+      } else if (valEl) {
+        valEl.insertAdjacentElement("afterend", badge);
+      } else {
+        container.append(" ", badge);
+      }
+    }
+  } catch (err) {
+    console.warn("cpr-baht-display | v26 exact header price skipped:", err);
+  }
+}
+
+Hooks.on("renderItemSheet", (app, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  setTimeout(() => injectExactItemHeaderPriceBaht(root || document.body), 20);
+});
+
+Hooks.on("renderCPRItemSheet", (app, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  setTimeout(() => injectExactItemHeaderPriceBaht(root || document.body), 20);
+});
+
+Hooks.on("renderApplicationV2", (app, element) => {
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  setTimeout(() => injectExactItemHeaderPriceBaht(root || document.body), 20);
+});
+
+Hooks.once("ready", () => {
+  injectExactItemHeaderPriceBaht(document.body);
+  const obs = new MutationObserver(() => {
+    injectExactItemHeaderPriceBaht(document.body);
+  });
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+});
+
+
+(() => {
+  const ATTR = "data-cpr-baht-price-value";
+  const VER = "13.27";
+
+  function getRate() {
+    try {
+      const v = Number(game?.settings?.get?.("cpr-baht-display", "bahtPerEb"));
+      return Number.isFinite(v) && v > 0 ? v : 10;
+    } catch {
+      return 10;
+    }
+  }
+
+  function isEnabled() {
+    try {
+      if (typeof isItemSheetBahtEnabled === "function") return Boolean(isItemSheetBahtEnabled());
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  function walkShadowAndLight(root, selector, out = [], seen = new Set()) {
+    if (!root || seen.has(root)) return out;
+    seen.add(root);
+
+    if (root instanceof Element) {
+      if (root.matches?.(selector)) out.push(root);
+      if (root.shadowRoot) walkShadowAndLight(root.shadowRoot, selector, out, seen);
+    } else if (root instanceof ShadowRoot || root instanceof Document) {
+      for (const el of root.querySelectorAll?.(selector) || []) {
+        if (!out.includes(el)) out.push(el);
+      }
+    }
+
+    const children = root.children || root.childNodes || [];
+    for (const ch of children) {
+      if (ch instanceof Element || ch instanceof ShadowRoot) {
+        walkShadowAndLight(ch, selector, out, seen);
+      }
+    }
+    return out;
+  }
+
+  function parseEbFromText(text) {
+    if (!text) return null;
+    const norm = String(text).replace(/\s+/g, " ").trim();
+    const m = norm.match(/(-?\d[\d,]*(?:\.\d+)?)\s*eb/i);
+    if (!m) return null;
+    const n = Number(m[1].replace(/,/g, ""));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function syncPriceValueDirect(root = document.body) {
+    try {
+      if (!root) return;
+      const enabled = isEnabled();
+      const rate = getRate();
+
+      const priceValues = walkShadowAndLight(root, ".item-header-price-value").filter(
+        (el) => !el.closest?.(".window-header, header.window-header, input, select, textarea, button")
+      );
+
+      for (const el of priceValues) {
+        const parent = el.parentElement;
+        const existingInside = el.querySelector?.(`[${ATTR}="${VER}"]`);
+        const existingAfter = parent?.querySelector?.(`[${ATTR}="${VER}"]`);
+
+        if (!enabled) {
+          existingInside?.remove();
+          existingAfter?.remove();
+          continue;
+        }
+
+        const eb = parseEbFromText(el.textContent) ?? parseEbFromText(parent?.textContent);
+        if (eb === null) continue;
+
+        const label = `≈ ${Math.round(eb * rate).toLocaleString("en-US")} ฿`;
+
+        // Ensure badge is directly inside .item-header-price-value as requested
+        if (existingAfter && existingAfter !== existingInside) existingAfter.remove();
+        if (existingInside) {
+          if (existingInside.textContent !== label) existingInside.textContent = label;
+          continue;
+        }
+
+        const badge = document.createElement("span");
+        badge.className = "cpr-baht-price-value-badge-v27";
+        badge.setAttribute(ATTR, VER);
+        badge.textContent = label;
+        el.append(" ", badge);
+      }
+    } catch (err) {
+      console.warn("cpr-baht-display | v27 syncPriceValueDirect error:", err);
+    }
+  }
+
+  let debounceTimer = null;
+  function scheduleSync(root = document.body) {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      requestAnimationFrame(() => syncPriceValueDirect(root || document.body));
+    }, 80);
+  }
+
+  for (const hookName of ["renderApplicationV2", "renderItemSheet", "renderCPRItemSheet"]) {
+    Hooks.on(hookName, (_app, html) => {
+      const root = html instanceof HTMLElement ? html : html?.[0] || document.body;
+      scheduleSync(root);
+    });
+  }
+
+  Hooks.once("ready", () => {
+    syncPriceValueDirect(document.body);
+    try {
+      const obs = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === "childList" && m.addedNodes?.length) {
+            scheduleSync(document.body);
+            break;
+          }
+        }
+      });
+      if (document.body) {
+        obs.observe(document.body, { childList: true, subtree: true });
+      }
+    } catch {}
+  });
+
+  window.addEventListener("click", () => scheduleSync(document.body), { passive: true });
+})();
